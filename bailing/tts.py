@@ -211,10 +211,12 @@ class KOKOROTTS(AbstractTTS):
           - zero_padding: number of zeros between segments (default 5000)
         """
         self.repo_id      = config.get("repo_id", "hexgrad/Kokoro-82M-v1.1-zh")
-        self.output_dir   = config.get("output_dir", ".")
+        self.output_dir   = config.get("output_dir") or config.get("output_file", ".")
         self.lang         = config.get("lang", "z")
         self.voice        = config.get("voice", "zf_001")
         self.sample_rate  = config.get("sample_rate", 24000)
+        self.speed_scale  = float(config.get("speed_scale", 1.0))
+        self.fixed_speed  = config.get("fixed_speed", None)
 
         # device selection
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -254,6 +256,9 @@ class KOKOROTTS(AbstractTTS):
         fname = f"tts-{datetime.now().date()}@{uuid.uuid4().hex}{extension}"
         return os.path.join(self.output_dir, fname)
 
+    def set_speed_scale(self, speed_scale: float):
+        self.speed_scale = max(0.5, min(2.0, float(speed_scale)))
+
     def _log_execution_time(self, start_time):
         end_time = time.time()
         execution_time = end_time - start_time
@@ -278,10 +283,14 @@ class KOKOROTTS(AbstractTTS):
         start_time = time.time()
 
         try:
+            speed_arg = self.fixed_speed if self.fixed_speed is not None else (
+                lambda len_ps: self._speed_callable(len_ps) * self.speed_scale
+            )
+
             generator = self.pipeline(
                 text.replace("\n", " "),
                 voice=self.voice,
-                speed=self._speed_callable,
+                speed=speed_arg,
                 #split_pattern=r"\n+"
             )
             result = next(generator)

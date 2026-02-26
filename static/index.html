@@ -690,9 +690,10 @@
         let logsVisible = false;
 
         // 更新状态显示
-        function updateStatus(status, message) {
-            connectionStatus = status;
-            statusIndicator.className = 'status-indicator ' + status;
+        function updateStatus(message, status = null) {
+            const nextStatus = status || connectionStatus || 'disconnected';
+            connectionStatus = nextStatus;
+            statusIndicator.className = 'status-indicator ' + nextStatus;
             statusText.textContent = '状态: ' + message;
         }
 
@@ -859,7 +860,7 @@
                 this.audioQueue = [];
                 this.stopCurrent();  // <== 添加这一句
                 this.addLog("收到打断指令，清空播放队列并停止当前音频");
-                this.updateStatus("已打断", "disconnected");
+                this.updateStatus("已打断", "connected");
             }
         }
 
@@ -1024,7 +1025,7 @@
                         const message = JSON.parse(event.data);
                         if (message.type === 'interrupt') {
                             player.interrupt();
-                            updateStatus("收到打断指令", "disconnected");
+                            updateStatus("收到打断指令", "connected");
                             addLog("收到服务器打断指令"+event.data);
                         } else if (message.type == 'update_dialogue') {
                             addLog("收到对话数据"+event.data);

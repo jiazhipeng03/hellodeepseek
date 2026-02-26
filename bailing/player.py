@@ -1,4 +1,5 @@
 import logging
+import os
 import platform
 import queue
 import subprocess
@@ -41,12 +42,18 @@ class AbstractPlayer(object):
             except Exception as e:
                 logger.error(f"播放音频失败: {e}")
             finally:
+                if isinstance(data, str):
+                    try:
+                        if os.path.exists(data):
+                            os.remove(data)
+                    except Exception as e:
+                        logger.warning(f"Failed to delete temp audio file {data}: {e}")
                 self.play_queue.task_done()
                 self.is_playing = False
 
     def play(self, data):
         logger.info(f"play file {data}")
-        audio_file = self.to_wav(data)
+        audio_file = data if (isinstance(data, str) and data.lower().endswith(".wav")) else self.to_wav(data)
         self.play_queue.put(audio_file)
 
     def stop(self):

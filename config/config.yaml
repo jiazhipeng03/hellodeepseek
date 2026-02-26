@@ -1,16 +1,10 @@
-name: 百聆（bailing） 
+name: 百聆（bailing）
 version: 1.0
-
 logging:
   level: debug
-
-# 唤醒词
 WakeWord: 百聆
-
 interrupt: true
-# 是否开启工具调用
 StartTaskMode: true
-# 具体处理时选择的模块
 selected_module:
   Recorder: WebSocketRecorder
   ASR: FunASR
@@ -18,36 +12,30 @@ selected_module:
   LLM: OpenAILLM
   TTS: KOKOROTTS
   Player: WebSocketPlayer
-
 Recorder:
   RecorderPyAudio:
     output_file: tmp/
   WebSocketRecorder:
     output_file: tmp/
-
-
 ASR:
   FunASR:
     model_dir: FunAudioLLM/SenseVoiceSmall
     output_file: tmp/
-
 VAD:
   SileroVAD:
     sampling_rate: 16000
     threshold: 0.5
-    min_silence_duration_ms: 200  # 如果说话停顿比较长，可以把这个值设置大一些
-
+    min_silence_duration_ms: 700
+    speech_pad_ms: 120
 LLM:
   OpenAILLM:
     model_name: deepseek-chat
     url: https://api.deepseek.com
-    api_key:
+    api_key: YOUR_DEEPSEEK_API_KEY
   OllamaLLM:
     model_name: qwen-chat
-    url: http://localhost:11434/api/chat # 注意后缀是api/chat
-    api_key:
-
-
+    url: http://localhost:11434/api/chat
+    api_key: null
 TTS:
   MacTTS:
     voice: Tingting
@@ -67,33 +55,25 @@ TTS:
     lang: z
     voice: zf_001
     repo_id: hexgrad/Kokoro-82M-v1.1-zh
-
+    speed_scale: 1.25
 Player:
   PygameSoundPlayer: null
   PygamePlayer: null
   CmdPlayer: null
   PyaudioPlayer: null
   WebSocketPlayer: null
-
 Rag:
   doc_path: documents/
   emb_model: models/bge-small-zh
   model_name: deepseek-chat
   url: https://api.deepseek.com
-  api_key: null
-
+  api_key: YOUR_DEEPSEEK_API_KEY
 Memory:
   dialogue_history_path: tmp/
   memory_file: tmp/memory.json
   model_name: deepseek-chat
   url: https://api.deepseek.com
-  api_key: null
-
+  api_key: YOUR_DEEPSEEK_API_KEY
 TaskManager:
   functions_call_name: plugins/function_calls_config.json
   aigc_manus_enabled: false
-
-
-
-
-

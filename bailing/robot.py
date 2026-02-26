@@ -2,6 +2,7 @@ import json
 import queue
 import threading
 import uuid
+import re
 from abc import ABC
 import logging
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
@@ -104,6 +105,61 @@ class Robot(ABC):
 
     def listen_dialogue(self, callback):
         self.callback = callback
+
+    def _handle_tts_speed_command(self, query: str):
+        if not hasattr(self.tts, "set_speed_scale"):
+            return None
+
+        q = query.strip().lower()
+        if not q:
+            return None
+
+        # e.g. "语速调到1.3倍", "语速 1.2", "速度1.1倍"
+        m = re.search(r"(语速|速度).*?([0-9]+(?:\\.[0-9]+)?)\\s*倍?", query)
+        if m:
+            val = float(m.group(2))
+            self.tts.set_speed_scale(val)
+            return f"好的，语速已调整为{self.tts.speed_scale:.2f}倍。"
+
+        if ("语速" in query or "速度" in query) and any(k in query for k in ("恢复", "默认", "正常")):
+            self.tts.set_speed_scale(1.0)
+            return "好的，语速已恢复正常。"
+
+        if ("语速" in query or "速度" in query) and any(k in query for k in ("多少", "几倍", "当前")):
+            cur = float(getattr(self.tts, "speed_scale", 1.0))
+            return f"当前语速是{cur:.2f}倍。"
+
+        if ("语速" in query or "速度" in query) and any(k in query for k in ("快一点", "调快", "加快", "快些", "快点")):
+            cur = float(getattr(self.tts, "speed_scale", 1.0))
+            self.tts.set_speed_scale(cur + 0.1)
+            return f"好的，语速已调快到{self.tts.speed_scale:.2f}倍。"
+
+        if ("语速" in query or "速度" in query) and any(k in query for k in ("慢一点", "调慢", "放慢", "慢些", "慢点")):
+            cur = float(getattr(self.tts, "speed_scale", 1.0))
+            self.tts.set_speed_scale(cur - 0.1)
+            return f"好的，语速已调慢到{self.tts.speed_scale:.2f}倍。"
+
+        return None
+
+    def _handle_runtime_mode_command(self, query: str):
+        q = query.strip()
+        if not q:
+            return None
+
+        if any(k in q for k in ("自由聊天模式", "自由发挥模式", "纯聊天模式")) or (
+            ("自由" in q or "纯聊天" in q) and any(k in q for k in ("开启", "进入", "切换"))
+        ):
+            self.start_task_mode = False
+            return "好的，已进入自由聊天模式。我会尽量直接回答，减少工具调用。"
+
+        if any(k in q for k in ("工具模式", "任务模式")) and any(k in q for k in ("开启", "进入", "恢复", "切换")):
+            self.start_task_mode = True
+            return "好的，已切回工具模式。需要查信息或执行任务时我会调用工具。"
+
+        if any(k in q for k in ("当前模式", "什么模式", "现在是什么模式")):
+            return "当前是工具模式。" if self.start_task_mode else "当前是自由聊天模式。"
+
+        return None
 
     def _stream_vad(self):
         def vad_thread():
@@ -356,6 +412,22 @@ class Robot(ABC):
         return response_message
 
     def chat(self, query):
+        mode_cmd_response = self._handle_runtime_mode_command(query)
+        if mode_cmd_response is not None:
+            if self.callback:
+                self.callback({"role": "assistant", "content": mode_cmd_response})
+            future = self.executor.submit(self.speak_and_play, mode_cmd_response)
+            self.tts_queue.put(future)
+            return True
+
+        speed_cmd_response = self._handle_tts_speed_command(query)
+        if speed_cmd_response is not None:
+            if self.callback:
+                self.callback({"role": "assistant", "content": speed_cmd_response})
+            future = self.executor.submit(self.speak_and_play, speed_cmd_response)
+            self.tts_queue.put(future)
+            return True
+
         self.dialogue.put(Message(role="user", content=query))
         response_message = []
         # futures = []

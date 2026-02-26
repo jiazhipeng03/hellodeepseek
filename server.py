@@ -83,9 +83,12 @@ app.add_middleware(
 async def websocket_endpoint(websocket: WebSocket, user_id: str = Query(...)):
     await websocket.accept()
     loop = asyncio.get_event_loop()
+    byte_msg_count = 0
     logger.info("WebSocket连接已建立")
     if user_id not in active_robots:
+        init_start = time.time()
         active_robots[user_id] = [robot.Robot(config_path, websocket, loop), time.time()]
+        logger.info(f"Robot initialized for {user_id} in {time.time() - init_start:.2f}s")
         threading.Thread(target=active_robots[user_id][0].run, daemon=True).start()
         #active_robots[user_id][0].run()
     robot_instance = active_robots[user_id][0]
@@ -96,6 +99,9 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str = Query(...)):
             msg = await websocket.receive()
 
             if "bytes" in msg:
+                byte_msg_count += 1
+                if byte_msg_count <= 5 or byte_msg_count % 50 == 0:
+                    logger.info(f"[WS audio] user={user_id} frames={byte_msg_count} bytes={len(msg['bytes'])}")
                 robot_instance.recorder.put_audio(msg["bytes"])
             elif "text" in msg:
                 logger.info(f"收到请求{msg}")

@@ -12,9 +12,34 @@ logger = logging.getLogger(__name__)
 class AbstractRecorder(ABC):
     @abstractmethod
     def start_recording(self, audio_queue: queue.Queue):
-        pass
+        self.audio_queue = audio_queue
+        self.running = True
+        self._flush_buffer_to_queue()
 
-    @abstractmethod
+    def _flush_buffer_to_queue(self):
+        if self.audio_queue is None:
+            return
+        while len(self._buffer) >= self._frame_size_bytes:
+            chunk = bytes(self._buffer[:self._frame_size_bytes])
+            try:
+                self.audio_queue.put(chunk, block=False)
+            except queue.Full:
+                logger.warning("audio_queue is full, dropping one audio frame")
+            del self._buffer[:self._frame_size_bytes]
+
+    def put_audio(self, data: bytes):
+        """Receive raw PCM bytes from frontend and split into fixed frames."""
+        if not self.running:
+            logger.info("Recorder paused, dropping audio data")
+            return
+
+        self._buffer.extend(data)
+        if self.audio_queue is None:
+            # Browser may start sending audio before robot.run() finishes initialization.
+            return
+
+        self._flush_buffer_to_queue()
+
     def stop_recording(self):
         pass
 
